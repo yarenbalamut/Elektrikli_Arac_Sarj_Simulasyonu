@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ EV Şarj İstasyonu Simülasyonu</title>
+    <meta name="description" content="AC/DC şarj üniteleri, kuyruktan vazgeçme, saatlik yoğunluk ve rezervasyon sistemi ile elektrikli araç şarj istasyonu simülasyonu">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+    <div class="header">
+        <div class="header-left">
+            <div class="logo">⚡</div>
+            <div>
+                <h1><span>EV Şarj İstasyonu</span> Simülasyonu</h1>
+                <div style="font-size:.73rem;color:var(--text-muted);margin-top:2px">AC/DC Şarj • Kuyruk Yönetimi • Rezervasyon • Saatlik Yoğunluk Senaryosu</div>
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+            <div class="hour-indicator" id="hourIndicator">🕐 Hazır</div>
+            <div class="header-badge badge-idle" id="statusBadge">
+                <div class="badge-dot"></div>
+                <span id="statusText">Hazır</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-main">
+        <!-- LEFT PANEL -->
+        <div class="panel-left">
+            <div class="card">
+                <div class="card-title"><span class="icon">⚙️</span> Simülasyon Ayarları</div>
+                <div class="control-group">
+                    <div class="control-label">AC Şarj Ünitesi <span class="control-value" id="valAC">2</span></div>
+                    <input type="range" id="sliderAC" min="0" max="6" value="2" step="1">
+                </div>
+                <div class="control-group">
+                    <div class="control-label">DC Şarj Ünitesi <span class="control-value" id="valDC">3</span></div>
+                    <input type="range" id="sliderDC" min="1" max="10" value="3" step="1">
+                </div>
+                <div class="control-group">
+                    <div class="control-label">AC Gücü <span class="control-value" id="valACPower">22 kW</span></div>
+                    <input type="range" id="sliderACPower" min="7" max="24" value="22" step="1">
+                </div>
+                <div class="control-group">
+                    <div class="control-label">DC Gücü <span class="control-value" id="valDCPower">150 kW</span></div>
+                    <input type="range" id="sliderDCPower" min="50" max="350" value="150" step="10">
+                </div>
+                <div class="control-group">
+                    <div class="control-label">Araç Geliş Aralığı <span class="control-value" id="valInterval">5 dk</span></div>
+                    <input type="range" id="sliderInterval" min="1" max="15" value="5" step="0.5">
+                </div>
+                <div class="control-group">
+                    <div class="control-label">Simülasyon Süresi <span class="control-value" id="valDuration">8 saat</span></div>
+                    <input type="range" id="sliderDuration" min="1" max="24" value="8" step="1">
+                </div>
+                <div class="control-group">
+                    <div class="control-label">Başlangıç Saati <span class="control-value" id="valStartHour">6:00</span></div>
+                    <input type="range" id="sliderStartHour" min="0" max="23" value="6" step="1">
+                </div>
+                <div class="control-group">
+                    <div class="control-label">Hız Çarpanı <span class="control-value" id="valSpeed">5x</span></div>
+                    <input type="range" id="sliderSpeed" min="1" max="50" value="5" step="1">
+                </div>
+                <div class="btn-row" style="margin-top:8px">
+                    <button class="btn btn-start" id="btnStart" onclick="startSim()">▶ Başlat</button>
+                    <button class="btn btn-pause" id="btnPause" onclick="pauseSim()" disabled>⏸</button>
+                    <button class="btn btn-stop" id="btnStop" onclick="stopSim()" disabled>⏹</button>
+                </div>
+                <div style="margin-top:8px">
+                    <button class="btn btn-optimize" onclick="openOptimize()" style="width:100%">🔬 Optimal Ünite Analizi</button>
+                </div>
+            </div>
+
+            <!-- Saatlik Yoğunluk -->
+            <div class="card">
+                <div class="card-title"><span class="icon">📊</span> Saatlik Yoğunluk</div>
+                <div class="traffic-bar-wrap" id="trafficBars"></div>
+                <div class="traffic-labels" id="trafficLabels"></div>
+                <div style="font-size:.65rem;color:var(--text-muted);margin-top:4px;text-align:center">
+                    <span style="color:var(--accent-blue)">■</span> Düşük
+                    <span style="color:var(--accent-amber);margin-left:6px">■</span> Orta
+                    <span style="color:var(--accent-red);margin-left:6px">■</span> Yoğun
+                    <span style="color:var(--accent-green);margin-left:6px">■</span> Şu an
+                </div>
+            </div>
+
+            <!-- Rezervasyon -->
+            <div class="card">
+                <div class="card-title"><span class="icon">📋</span> Rezervasyon</div>
+                <div class="res-form">
+                    <select id="resVehicle"><option>Sedan</option><option>SUV</option><option>Ticari</option><option>Hatchback</option><option>Pickup</option></select>
+                    <select id="resCharger"><option value="DC">DC</option><option value="AC">AC</option></select>
+                    <button class="btn btn-reserve" onclick="addReservation()" style="flex:none;padding:6px 14px;font-size:.73rem">+ Ekle</button>
+                </div>
+                <div class="res-list" id="resList"><span style="color:var(--text-muted);font-size:.7rem">Rezervasyon yok</span></div>
+            </div>
+
+            <!-- Öncelik -->
+            <div class="card">
+                <div class="card-title"><span class="icon">🏷️</span> Öncelik Sistemi</div>
+                <div class="legend" style="flex-direction:column;gap:6px">
+                    <div class="legend-item"><div class="legend-dot" style="background:var(--accent-cyan)"></div> P0 — Rezervasyon</div>
+                    <div class="legend-item"><div class="legend-dot" style="background:var(--accent-red)"></div> P1 — Acil (&lt; %10)</div>
+                    <div class="legend-item"><div class="legend-dot" style="background:var(--accent-amber)"></div> P2 — Yüksek (%10-%20)</div>
+                    <div class="legend-item"><div class="legend-dot" style="background:var(--accent-blue)"></div> P3 — Normal (%20-%30)</div>
+                    <div class="legend-item"><div class="legend-dot" style="background:var(--text-muted)"></div> P4 — Düşük (&gt; %30)</div>
+                </div>
+                <div style="margin-top:8px;font-size:.68rem;color:var(--accent-red);padding:6px;background:var(--accent-red-dim);border-radius:8px">⏱️ 20 dk'dan fazla bekleyen araçlar kuyruktan ayrılır</div>
+            </div>
+
+            <!-- Olay Günlüğü -->
+            <div class="card">
+                <div class="card-title"><span class="icon">📋</span> Olay Günlüğü</div>
+                <div class="log-container" id="eventLog">
+                    <div class="log-entry"><span class="log-event" style="color:var(--text-muted)">Simülasyonu başlatın...</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <div class="panel-right">
+            <div class="sim-progress" id="progressSection" style="display:none">
+                <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+                <div class="progress-info"><span id="progressTime">0 dk</span><span id="progressPct">0%</span></div>
+            </div>
+
+            <div class="kpi-row">
+                <div class="kpi-card kpi-green"><div class="kpi-icon">🚗</div><div class="kpi-value" id="kpiServed">0</div><div class="kpi-label">Şarj Edilen</div></div>
+                <div class="kpi-card kpi-blue"><div class="kpi-icon">⏱️</div><div class="kpi-value" id="kpiAvgWait">0</div><div class="kpi-label">Ort. Bekleme</div></div>
+                <div class="kpi-card kpi-amber"><div class="kpi-icon">📊</div><div class="kpi-value" id="kpiUtil">0%</div><div class="kpi-label">Doluluk</div></div>
+                <div class="kpi-card kpi-red"><div class="kpi-icon">❌</div><div class="kpi-value" id="kpiAbandoned">0</div><div class="kpi-label">Vazgeçen</div></div>
+                <div class="kpi-card kpi-purple"><div class="kpi-icon">⚠️</div><div class="kpi-value" id="kpiOver15">0</div><div class="kpi-label">&gt;15dk Bekleyen</div></div>
+                <div class="kpi-card kpi-cyan"><div class="kpi-icon">💰</div><div class="kpi-value" id="kpiRevenue">0</div><div class="kpi-label">Gelir (₺)</div></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><span class="icon">🔌</span> Şarj Üniteleri (AC & DC)</div>
+                <div class="station-visual" id="stationVisual"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><span class="icon">🚦</span> Bekleme Kuyruğu <span style="margin-left:auto;font-size:.83rem;color:var(--text-primary)" id="queueCount">0</span></div>
+                <div class="queue-area" id="queueArea"><span class="queue-empty">Kuyruk boş</span></div>
+            </div>
+
+            <div class="card">
+                <div class="card-title"><span class="icon">🚫</span> Kuyruktan Ayrılanlar (20dk+)</div>
+                <div class="abandoned-list" id="abandonedList"><span style="color:var(--text-muted);font-size:.75rem">Henüz vazgeçen yok</span></div>
+            </div>
+
+            <div class="charts-row">
+                <div class="card"><div class="card-title"><span class="icon">📈</span> Bekleme Süresi</div><div class="chart-wrap"><canvas id="chartWait"></canvas></div></div>
+                <div class="card"><div class="card-title"><span class="icon">🔋</span> Doluluk & Kuyruk</div><div class="chart-wrap"><canvas id="chartUtil"></canvas></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- OPTIMIZATION MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal" style="position:relative">
+        <button class="modal-close" onclick="closeOptimize()">✕</button>
+        <h2>🔬 <span>Optimal Ünite Analizi</span></h2>
+        <p class="modal-sub">Farklı DC ünite sayılarıyla simülasyon çalıştırarak optimal konfigürasyon bulunur.</p>
+        <div id="optLoading" style="display:none;text-align:center;padding:28px"><div class="spinner"></div><p style="color:var(--text-muted);margin-top:10px;font-size:.83rem">Analiz çalışıyor...</p></div>
+        <div id="optResults" style="display:none">
+            <div class="opt-result"><div class="opt-result-txt">Optimal DC Şarj Ünitesi</div><div class="opt-result-num" id="optResultNum">—</div><div class="opt-result-txt" id="optResultDesc"></div></div>
+            <div class="opt-chart-wrap"><canvas id="chartOpt"></canvas></div>
+            <table class="opt-table"><thead><tr><th>DC</th><th>AC</th><th>Ort. Bekleme</th><th>Max Bekleme</th><th>&gt;15dk</th><th>Vazgeçen</th><th>Hedef</th></tr></thead><tbody id="optTableBody"></tbody></table>
+        </div>
+        <div style="margin-top:14px;text-align:right"><button class="btn btn-optimize" onclick="runOptimize()" id="btnRunOpt">Analizi Başlat</button></div>
+    </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
